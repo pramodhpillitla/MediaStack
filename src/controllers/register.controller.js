@@ -8,7 +8,7 @@ import {ApiResponse} from "../utils/ApiResponse.js";
 
 const generateAccessAndRefreshTokens= async(userId)=>{
     try {
-        const user = await User.findOne(userId);
+        const user = await User.findById(userId);
         const accessToken = user.generateAccessToken();
         const refreshToken = user.generateRefreshToken();
 
@@ -41,7 +41,7 @@ const registerUser= asyncHandler(async (req,res)=>{
     
     //handle the files that are uploaded : avatar and coverImage
 
-    const avatarLocalPath = req.files?.avatar[0]?.path;
+    const avatarLocalPath = req.files?.avatar?.[0]?.path;
     // const coverImageLocalPath = req.files?.coverImage[0]?.path;
     let coverImageLocalPath;
     if (req.files && Array.isArray(req.files.coverImage) && req.files.coverImage.length > 0) {
