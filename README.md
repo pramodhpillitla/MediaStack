@@ -18,9 +18,9 @@ This project is built with standard software engineering principles, incorporati
 - **Advanced Authentication & Authorization**: Secure JWT-based authentication (Access & Refresh tokens), password hashing using bcrypt, and role-based middleware.
 - **Media Management**: Robust handling of video and image uploads using Multer. Direct integration with **Cloudinary** for scalable, cloud-based media storage and delivery.
 - **User Engagement System**: Complete ecosystems for:
-  - Video likes and dislikes
-  - Nested commenting system
-  - Channel subscriptions and follower count tracking
+  - Video likes and unlikes
+  - Video commenting system (create, paginate, delete)
+  - Channel subscriptions and subscriber count tracking
 - **Optimized Data Fetching**: Utilizes `mongoose-aggregate-paginate-v2` for highly efficient pagination of large MongoDB aggregation queries.
 - **Error Handling & API Responses**: Standardized utility classes (`ApiError`, `ApiResponse`) for consistent JSON responses across all controllers.
 
@@ -73,7 +73,8 @@ src/
    ```env
    PORT=8000
    MONGODB_URI=your_mongodb_connection_string
-   CORS_ORIGIN=*
+   CORS_ORIGIN=http://localhost:5173
+   NODE_ENV=development
    
    ACCESS_TOKEN_SECRET=your_access_token_secret
    ACCESS_TOKEN_EXPIRY=1d
@@ -94,11 +95,11 @@ src/
 
 The API is versioned (`/api/v1`). Below is a high-level summary of the available endpoints:
 
-- **Users** (`/api/v1/users`): Registration, login, logout, profile management, watch history.
-- **Videos** (`/api/v1/videos`): Upload videos, update details, fetch video by ID, list videos with pagination.
-- **Likes** (`/api/v1/likes`): Toggle likes on videos, comments, or tweets.
-- **Comments** (`/api/v1/comments`): Add, update, delete, and list comments on a video.
-- **Subscriptions** (`/api/v1/subscriptions`): Subscribe to channels, view subscriber lists, view subscribed channels.
+- **Users** (`/api/v1/users`): Registration, login, logout, token refresh, current user, public channel profiles (`/c/:username`), account/password/avatar/cover updates.
+- **Videos** (`/api/v1/videos`): Upload videos with thumbnails, update/delete videos, fetch video by ID (with view increment), list videos by user, and list/search published videos with pagination (`?page=&limit=&query=`).
+- **Likes** (`/api/v1/likes`): Like, unlike, and fetch like counts + personalized `isLiked` status for videos.
+- **Comments** (`/api/v1/comments`): List paginated comments, add comments, and delete owned comments on a video.
+- **Subscriptions** (`/api/v1/subscriptions`): Subscribe/unsubscribe to channels, view channel subscribers, and view subscribed channels.
 
 ## 🤝 Contributing
 
