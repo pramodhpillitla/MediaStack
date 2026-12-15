@@ -2,8 +2,15 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import {ApiError} from "../utils/ApiError.js";
 import jwt from "jsonwebtoken";
 import {User} from "../models/user.model.js";
+import {Subscription} from "../models/subscription.model.js";
 import {uploadOnCloudinary} from "../utils/cloudinary.js";
 import {ApiResponse} from "../utils/ApiResponse.js";
+
+const getCookieOptions = () => ({
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+});
 
 
 const generateAccessAndRefreshTokens= async(userId)=>{
@@ -27,7 +34,7 @@ const registerUser= asyncHandler(async (req,res)=>{
     console.log("email:",email,"\nfullName :",fullName,"\nusername:",username);
     
     //check if any of the fields are empty 
-    if([fullName,email,username,password].some((field)=>field?.trim()==="")){
+    if([fullName,email,username,password].some((field)=>!field?.trim())){
         throw new ApiError(400,"All fields are required")
     }
     //check if the user is already existed
@@ -107,10 +114,7 @@ const loginUser = asyncHandler(async (req,res)=>{
     const {accessToken,refreshToken} = await generateAccessAndRefreshTokens(user._id);
     const loggedInUser = await User.findById(user._id).select("-password -refreshToken");
 
-    const options ={
-        httpOnly:true,
-        secure:true,
-    }
+    const options = getCookieOptions();
 
     res.status(200)
     .cookie("accessToken",accessToken,options).cookie("refreshToken",refreshToken,options).json(new ApiResponse(200,{user:loggedInUser,accessToken,refreshToken},"user logged in successfully"));
@@ -130,15 +134,12 @@ const logoutUser = asyncHandler(async (req,res)=>{
             new : true,
         }
     )
-    const options = {
-        httpOnly : true,
-        secure : true,
-    }
+    const options = getCookieOptions();
 
     res.status(200)
     .clearCookie("accessToken",options)
     .clearCookie("refreshToken",options)
-    .json(new ApiResponse(200,{},"user loggedIn successfully "));
+    .json(new ApiResponse(200,{},"user logged out successfully"));
 
 })
 
@@ -153,12 +154,9 @@ const refreshAccessToken = asyncHandler(async (req,res)=>{
         if(!user || user.refreshToken !== incomingRefreshToken){
             throw new ApiError(401,"unauthorized request");
         }
-        const options={
-            httpOnly:true,
-            secure:true,
-        }
+        const options = getCookieOptions();
     
-        const {accessToken,newRefreshToken}=await generateAccessAndRefreshTokens(user._id);
+        const {accessToken,refreshToken: newRefreshToken}=await generateAccessAndRefreshTokens(user._id);
     
         res.status(200)
         .cookie("accessToken",accessToken,options)
@@ -296,6 +294,47 @@ const updateUserCoverImage = asyncHandler(async(req, res) => {
     )
 })
 
+const getUserChannelProfile = asyncHandler(async (req, res) => {
+    const { username } = req.params;
+
+    if (!username?.trim()) {
+        throw new ApiError(400, "Username is required");
+    }
+
+    const channel = await User.findOne({ username: username.toLowerCase() }).select(
+        "-password -refreshToken"
+    );
+
+    if (!channel) {
+        throw new ApiError(404, "Channel does not exist");
+    }
+
+    const [subscribersCount, channelsSubscribedToCount, existingSubscription] =
+        await Promise.all([
+            Subscription.countDocuments({ channel: channel._id }),
+            Subscription.countDocuments({ subscriber: channel._id }),
+            req.user
+                ? Subscription.exists({
+                      subscriber: req.user._id,
+                      channel: channel._id,
+                  })
+                : Promise.resolve(null),
+        ]);
+
+    return res.status(200).json(
+        new ApiResponse(
+            200,
+            {
+                ...channel.toObject(),
+                subscribersCount,
+                channelsSubscribedToCount,
+                isSubscribed: Boolean(existingSubscription),
+            },
+            "User channel fetched successfully"
+        )
+    );
+});
+
 
 
 export {
@@ -307,5 +346,6 @@ export {
     updateUserCoverImage,
     updateUserAvatar,
     updateAccountDetails,
-    getCurrentUser
+    getCurrentUser,
+    getUserChannelProfile
 };

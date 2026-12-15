@@ -30,6 +30,10 @@ export const uploadVideo = asyncHandler(async (req, res) => {
         throw new ApiError(500, "Video upload failed");
     }
 
+    if (!thumbnailUpload) {
+        throw new ApiError(500, "Thumbnail upload failed");
+    }
+
     const video = await Video.create({
         title,
         description,
@@ -74,16 +78,25 @@ export const getVideoById = asyncHandler(async (req, res) => {
 export const getAllVideos = asyncHandler(async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
+    const query = req.query.query?.trim();
 
     const skip = (page - 1) * limit;
 
-    const videos = await Video.find({ isPublished: true })
+    const filter = { isPublished: true };
+    if (query) {
+        filter.$or = [
+            { title: { $regex: query, $options: "i" } },
+            { description: { $regex: query, $options: "i" } },
+        ];
+    }
+
+    const videos = await Video.find(filter)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .populate("owner", "username fullName avatar");
 
-    const totalVideos = await Video.countDocuments({ isPublished: true });
+    const totalVideos = await Video.countDocuments(filter);
 
     return res.status(200).json(
         new ApiResponse(
@@ -113,7 +126,8 @@ export const getVideosByUser = asyncHandler(async (req, res) => {
     })
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(limit);
+        .limit(limit)
+        .populate("owner", "username fullName avatar");
 
     const totalVideos = await Video.countDocuments({
         owner: userId,
